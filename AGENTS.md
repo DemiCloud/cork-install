@@ -7,7 +7,7 @@ contract there first, then here.
 ## Ground rules
 
 - **Pure Go**: no cgo, no external programs, standard library plus
-  `namemap` from `cork-pack`. Go 1.24 or lower. No `replace` directives in
+  `namemap` from `cork-pack` and `go-toml/v2` (manifest parsing). Go 1.24 or lower. No `replace` directives in
   tagged releases. No dependency on doszer.
 - **Deterministic output**: stable ordering, no timestamps.
 - **Hostile input**: manifests and archives are untrusted (size caps,
