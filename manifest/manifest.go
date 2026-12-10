@@ -328,6 +328,18 @@ func (m *Manifest) Validate() error {
 		}
 	}
 
+	// A file may not also be a directory ("a" and "a/b").
+	for folded, orig := range toFoldMap {
+		for j := 0; j < len(folded); j++ {
+			if folded[j] != '/' {
+				continue
+			}
+			if other, ok := toFoldMap[folded[:j]]; ok {
+				errs = append(errs, fmt.Errorf("file %q is also a directory of %q", other, orig))
+			}
+		}
+	}
+
 	for i, s := range m.Skip {
 		checkString(s.Name, fmt.Sprintf("skip[%d].name", i))
 		if s.Name == "" {
@@ -358,6 +370,7 @@ func (m *Manifest) Validate() error {
 		"expand_string": true,
 	}
 
+	regSeen := make(map[string]bool)
 	for i, reg := range m.Reg {
 		checkStrictString(reg.Key, fmt.Sprintf("reg[%d].key", i))
 		checkStrictString(reg.Name, fmt.Sprintf("reg[%d].name", i))
@@ -366,7 +379,18 @@ func (m *Manifest) Validate() error {
 		parts := strings.SplitN(reg.Key, "\\", 2)
 		if len(parts) != 2 || !validRoots[parts[0]] || parts[1] == "" {
 			errs = append(errs, fmt.Errorf("reg[%d].key invalid root or subkey", i))
+		} else if strings.Contains(parts[1], "\\\\") || strings.HasSuffix(parts[1], "\\") {
+			errs = append(errs, fmt.Errorf("reg[%d].key has an empty element", i))
 		}
+		regName := asciiFold(reg.Name)
+		if regName == "@" {
+			regName = ""
+		}
+		regID := asciiFold(reg.Key) + "\x00" + regName
+		if regSeen[regID] {
+			errs = append(errs, fmt.Errorf("reg[%d] duplicates an earlier key and name", i))
+		}
+		regSeen[regID] = true
 
 		if !validRegTypes[reg.Type] {
 			errs = append(errs, fmt.Errorf("reg[%d].type invalid type %q", i, reg.Type))

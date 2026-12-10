@@ -35,9 +35,10 @@ func Write(w io.Writer, regs []manifest.Reg) error {
 			return fmt.Errorf("reg[%d]: %w", i, err)
 		}
 		name := r.Name
-		if name == "" {
-			name = "@"
+		if name == "@" {
+			name = ""
 		}
+		// The default value sorts first, as REGEDIT lists it.
 		it := item{key: fold(r.Key), name: fold(name), reg: r, line: text}
 		id := [2]string{it.key, it.name}
 		if seen[id] {

@@ -131,6 +131,53 @@ to = "A.txt"
 			wantErr: "collides after case folding",
 		},
 		{
+			name: "file is also a directory",
+			modify: `
+[[file]]
+media = 1
+from = "game.exe"
+size = 100
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+to = "A"
+
+[[file]]
+media = 1
+from = "game.exe"
+size = 100
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+to = "a/b.txt"
+`,
+			wantErr: "is also a directory",
+		},
+		{
+			name: "duplicate registry value",
+			modify: `
+[[reg]]
+key = 'HKEY_CURRENT_USER\K'
+name = "X"
+type = "string"
+value = "1"
+
+[[reg]]
+key = 'hkey_current_user\k'
+name = "x"
+type = "string"
+value = "2"
+`,
+			wantErr: "duplicates an earlier key",
+		},
+		{
+			name: "empty registry key element",
+			modify: `
+[[reg]]
+key = 'HKEY_CURRENT_USER\K\\L'
+name = "X"
+type = "string"
+value = "1"
+`,
+			wantErr: "empty element",
+		},
+		{
 			name: "missing hash",
 			modify: `
 [[file]]

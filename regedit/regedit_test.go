@@ -48,6 +48,17 @@ func TestTypesAndSort(t *testing.T) {
 	}
 }
 
+func TestDefaultSortsFirst(t *testing.T) {
+	regs := []manifest.Reg{
+		{Key: `HKEY_CURRENT_USER\K`, Name: " x", Type: "string", Value: "1"},
+		{Key: `HKEY_CURRENT_USER\K`, Name: "@", Type: "string", Value: "d"},
+	}
+	want := "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\K]\r\n@=\"d\"\r\n\" x\"=\"1\"\r\n"
+	if got := write(t, regs); got != want {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestWrapBoundary(t *testing.T) {
 	// "@=hex:" is 6 columns; 24 bytes end at exactly column 77 (no wrap),
 	// the 25th byte forces a wrap before byte 24 (index 23).
