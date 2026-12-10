@@ -1,0 +1,14 @@
+schema_version = 1
+
+[[media]]
+disc = 1
+label = "DISC1"
+identity = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[source]
+extractor = "loose"
+archive = "."
+
+[[shortcut]]
+name = "a"
+target = "../x"

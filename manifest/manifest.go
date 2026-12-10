@@ -328,18 +328,6 @@ func (m *Manifest) Validate() error {
 		}
 	}
 
-	// A file may not also be a directory ("a" and "a/b").
-	for folded, orig := range toFoldMap {
-		for j := 0; j < len(folded); j++ {
-			if folded[j] != '/' {
-				continue
-			}
-			if other, ok := toFoldMap[folded[:j]]; ok {
-				errs = append(errs, fmt.Errorf("file %q is also a directory of %q", other, orig))
-			}
-		}
-	}
-
 	for i, s := range m.Skip {
 		checkString(s.Name, fmt.Sprintf("skip[%d].name", i))
 		if s.Name == "" {
@@ -485,30 +473,169 @@ func (m *Manifest) Validate() error {
 		checkString(p.Default, fmt.Sprintf("placeholder.%s.default", name))
 	}
 
-	// Validate placeholders usage in Reg, INI, Shortcut args
+	// Placeholders are allowed only in these data values.
+	used := make(map[string]bool)
 	for i, reg := range m.Reg {
+		if reg.Type != "string" && reg.Type != "expand_string" && reg.Type != "multi_string" {
+			continue
+		}
 		if s, ok := reg.Value.(string); ok {
-			validatePlaceholdersInString(s, m.Placeholder, &errs, fmt.Sprintf("reg[%d].value", i))
+			validatePlaceholdersInString(s, m.Placeholder, used, &errs, fmt.Sprintf("reg[%d].value", i))
 		} else if arr, ok := reg.Value.([]any); ok {
 			for j, item := range arr {
 				if sItem, ok := item.(string); ok {
-					validatePlaceholdersInString(sItem, m.Placeholder, &errs, fmt.Sprintf("reg[%d].value[%d]", i, j))
+					validatePlaceholdersInString(sItem, m.Placeholder, used, &errs, fmt.Sprintf("reg[%d].value[%d]", i, j))
 				}
 			}
 		}
 	}
 	for i, ini := range m.INI {
-		validatePlaceholdersInString(ini.Value, m.Placeholder, &errs, fmt.Sprintf("ini[%d].value", i))
+		validatePlaceholdersInString(ini.Value, m.Placeholder, used, &errs, fmt.Sprintf("ini[%d].value", i))
 	}
 	for i, sc := range m.Shortcut {
-		validatePlaceholdersInString(sc.Args, m.Placeholder, &errs, fmt.Sprintf("shortcut[%d].args", i))
+		validatePlaceholdersInString(sc.Args, m.Placeholder, used, &errs, fmt.Sprintf("shortcut[%d].args", i))
+	}
+	for name := range m.Placeholder {
+		if !used[name] {
+			errs = append(errs, fmt.Errorf("placeholder %q is declared but never used", name))
+		}
+	}
+
+	// Everywhere else "${" is rejected, so layout never depends on a value.
+	noPH := func(s, field string) {
+		if strings.Contains(s, "${") {
+			errs = append(errs, fmt.Errorf("%s: placeholders are not allowed here", field))
+		}
+	}
+	for i, med := range m.Media {
+		noPH(med.Label, fmt.Sprintf("media[%d].label", i))
+		noPH(med.Identity, fmt.Sprintf("media[%d].identity", i))
+	}
+	noPH(m.Source.Archive, "source.archive")
+	for i, f := range m.File {
+		noPH(f.From, fmt.Sprintf("file[%d].from", i))
+		noPH(f.To, fmt.Sprintf("file[%d].to", i))
+	}
+	for i, s := range m.Skip {
+		noPH(s.Name, fmt.Sprintf("skip[%d].name", i))
+	}
+	for i, reg := range m.Reg {
+		noPH(reg.Key, fmt.Sprintf("reg[%d].key", i))
+		noPH(reg.Name, fmt.Sprintf("reg[%d].name", i))
+		if s, ok := reg.Value.(string); ok && (reg.Type == "binary") {
+			noPH(s, fmt.Sprintf("reg[%d].value", i))
+		}
+	}
+	for i, ini := range m.INI {
+		noPH(ini.File, fmt.Sprintf("ini[%d].file", i))
+		noPH(ini.Section, fmt.Sprintf("ini[%d].section", i))
+		noPH(ini.Key, fmt.Sprintf("ini[%d].key", i))
+	}
+	for i, sc := range m.Shortcut {
+		noPH(sc.Name, fmt.Sprintf("shortcut[%d].name", i))
+		noPH(sc.Target, fmt.Sprintf("shortcut[%d].target", i))
+		noPH(sc.Workdir, fmt.Sprintf("shortcut[%d].workdir", i))
+	}
+
+	// Written paths: files and INI files. An INI file that is also a file
+	// entry is edited in place, so the same folded path is fine.
+	written := make(map[string]string)
+	for _, f := range m.File {
+		written[asciiFold(f.To)] = f.To
+	}
+	for i, ini := range m.INI {
+		if strings.ContainsAny(ini.Section, "[]") {
+			errs = append(errs, fmt.Errorf("ini[%d].section contains a bracket", i))
+		}
+		if strings.ContainsRune(ini.Key, '=') || strings.HasPrefix(ini.Key, ";") || strings.HasPrefix(ini.Key, "[") {
+			errs = append(errs, fmt.Errorf("ini[%d].key contains '=' or starts with ';' or '['", i))
+		}
+		if strings.TrimSpace(ini.Section) != ini.Section || strings.TrimSpace(ini.Key) != ini.Key {
+			errs = append(errs, fmt.Errorf("ini[%d] section and key must not have leading or trailing space", i))
+		}
+		if strings.ContainsAny(ini.Value, "\r\n") {
+			errs = append(errs, fmt.Errorf("ini[%d].value contains a line break", i))
+		}
+		if _, ok := written[asciiFold(ini.File)]; !ok {
+			written[asciiFold(ini.File)] = ini.File
+		}
+	}
+	for folded, orig := range written {
+		for j := 0; j < len(folded); j++ {
+			if folded[j] != '/' {
+				continue
+			}
+			if other, ok := written[folded[:j]]; ok {
+				errs = append(errs, fmt.Errorf("file %q is also a directory of %q", other, orig))
+			}
+		}
 	}
 
 	for i, c := range m.Cleanup {
 		checkString(c, fmt.Sprintf("cleanup[%d]", i))
 		if err := ValidatePath(c); err != nil {
 			errs = append(errs, fmt.Errorf("cleanup[%d] invalid path: %w", i, err))
+		} else if _, ok := written[asciiFold(c)]; !ok {
+			errs = append(errs, fmt.Errorf("cleanup[%d] %q is not written by any file or ini entry", i, c))
 		}
+	}
+
+	for i, sc := range m.Shortcut {
+		if strings.ContainsAny(sc.Name, `/\:`) {
+			errs = append(errs, fmt.Errorf("shortcut[%d].name contains / \\ or :", i))
+		}
+	}
+	for i, s := range m.Skip {
+		if strings.ContainsAny(s.Name, `/\:`) {
+			errs = append(errs, fmt.Errorf("skip[%d].name must be a bare file name", i))
+		}
+	}
+	for i, med := range m.Media {
+		if !strings.HasPrefix(med.Identity, "sha256:") || len(med.Identity) != 7+64 || !isLowercaseHex(med.Identity[7:]) {
+			errs = append(errs, fmt.Errorf("media[%d].identity must be sha256: and 64 lowercase hex digits", i))
+		}
+	}
+	compSeen := make(map[string]bool)
+	for i, comp := range m.Component {
+		if comp.Name == "" {
+			errs = append(errs, fmt.Errorf("component[%d].name cannot be empty", i))
+		}
+		if compSeen[comp.Name] {
+			errs = append(errs, fmt.Errorf("component[%d] duplicates name %q", i, comp.Name))
+		}
+		compSeen[comp.Name] = true
+	}
+	for i, f := range m.File {
+		if f.From != "" {
+			if err := ValidatePath(f.From); err != nil {
+				errs = append(errs, fmt.Errorf("file[%d].from invalid path: %w", i, err))
+			}
+		}
+	}
+	for _, k := range []string{"title", "start"} {
+		v, ok := m.Meta[k]
+		if !ok {
+			continue
+		}
+		s, isStr := v.(string)
+		if !isStr {
+			errs = append(errs, fmt.Errorf("meta.%s must be a string", k))
+		} else if k == "start" {
+			if err := ValidatePath(s); err != nil {
+				errs = append(errs, fmt.Errorf("meta.start invalid path: %w", err))
+			}
+		}
+	}
+	if a := m.Source.Archive; m.Source.Extractor == "loose" {
+		if a != "" && a != "." {
+			if err := ValidatePath(a); err != nil {
+				errs = append(errs, fmt.Errorf("source.archive invalid path: %w", err))
+			}
+		}
+	} else if a == "" || a == "." {
+		errs = append(errs, fmt.Errorf("source.archive is required for extractor %q", m.Source.Extractor))
+	} else if err := ValidatePath(a); err != nil {
+		errs = append(errs, fmt.Errorf("source.archive invalid path: %w", err))
 	}
 
 	if m.Output.Hash != "" {
@@ -555,23 +682,18 @@ func isValidPlaceholderName(name string) bool {
 	return true
 }
 
-func validatePlaceholdersInString(s string, placeholders map[string]Placeholder, errs *Errors, context string) {
-	idx := 0
-	for {
-		start := strings.Index(s[idx:], "${")
-		if start < 0 {
-			break
+// validatePlaceholdersInString checks the placeholder syntax of a data value
+// and records which declared names it uses.
+func validatePlaceholdersInString(s string, placeholders map[string]Placeholder, used map[string]bool, errs *Errors, context string) {
+	names, err := Refs(s)
+	if err != nil {
+		*errs = append(*errs, fmt.Errorf("%s: %w", context, err))
+		return
+	}
+	for _, n := range names {
+		used[n] = true
+		if _, ok := placeholders[n]; !ok {
+			*errs = append(*errs, fmt.Errorf("placeholder %q in %s is not declared", n, context))
 		}
-		start += idx
-		end := strings.Index(s[start:], "}")
-		if end < 0 {
-			break
-		}
-		end += start
-		pName := s[start+2 : end]
-		if _, ok := placeholders[pName]; !ok {
-			*errs = append(*errs, fmt.Errorf("placeholder %q in %s is not declared", pName, context))
-		}
-		idx = end + 1
 	}
 }

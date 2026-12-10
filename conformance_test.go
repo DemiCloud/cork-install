@@ -50,8 +50,36 @@ func TestConformance(t *testing.T) {
 			if len(m.Reg) == 0 {
 				return
 			}
+			defaults := map[string]string{}
+			for k, p := range m.Placeholder {
+				defaults[k] = p.Default
+			}
+			regs := append([]manifest.Reg(nil), m.Reg...)
+			for i := range regs {
+				switch v := regs[i].Value.(type) {
+				case string:
+					if regs[i].Type == "binary" {
+						continue
+					}
+					s, err := manifest.Expand(v, defaults)
+					if err != nil {
+						t.Fatal(err)
+					}
+					regs[i].Value = s
+				case []any:
+					out := make([]any, len(v))
+					for j, it := range v {
+						s, err := manifest.Expand(it.(string), defaults)
+						if err != nil {
+							t.Fatal(err)
+						}
+						out[j] = s
+					}
+					regs[i].Value = out
+				}
+			}
 			var got bytes.Buffer
-			if err := regedit.Write(&got, m.Reg); err != nil {
+			if err := regedit.Write(&got, regs); err != nil {
 				t.Fatal(err)
 			}
 			path := filepath.Join(dir, "expected", "INSTALL.REG")
