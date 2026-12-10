@@ -1,0 +1,46 @@
+schema_version = 1
+
+[[media]]
+disc = 1
+label = "DISC1"
+identity = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[source]
+extractor = "loose"
+archive = "."
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\Software\Zed'
+name = 'b'
+type = 'dword'
+value = 255
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\Software\Zed'
+name = '@'
+type = 'string'
+value = 'C:\Games\"X"'
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Acme'
+name = 'Path'
+type = 'expand_string'
+value = "%PATH%"
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\software\acme'
+name = 'List'
+type = 'multi_string'
+value = ["a", "b"]
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\Software\Zed'
+name = 'a'
+type = 'binary'
+value = "00ff10"
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\Software\Zed'
+name = 'empty'
+type = 'binary'
+value = ""
