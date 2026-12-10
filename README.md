@@ -1,0 +1,15 @@
+# cork-install
+
+Turns the installer of a legally owned Windows 9x game disc into data and
+replays it: a *manifest* records what an installer does, and a *replayer*
+applies it to the files extracted from the disc, producing the installed
+tree, `INSTALL.REG` and INI files for the cork runtime. No Windows needed.
+
+Status: skeleton. The contract is cork `docs/install.md`.
+
+- Pure Go, no cgo, no external programs, deterministic output.
+- Input is a list of `fs.FS` (one per disc); output goes through a supplied
+  writer.
+- Depends only on `namemap` from `cork-pack`. Does not depend on doszer.
+- Conformance vectors: `testdata/conformance/`.
+- Licence: LGPL-2.1-or-later (`COPYING`).
