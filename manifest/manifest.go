@@ -458,7 +458,7 @@ func (m *Manifest) Validate() error {
 		if err := ValidatePath(sc.Target); err != nil {
 			errs = append(errs, fmt.Errorf("shortcut[%d].target invalid path: %w", i, err))
 		}
-		if sc.Workdir != "" {
+		if sc.Workdir != "" && sc.Workdir != "." {
 			if err := ValidatePath(sc.Workdir); err != nil {
 				errs = append(errs, fmt.Errorf("shortcut[%d].workdir invalid path: %w", i, err))
 			}

@@ -1,0 +1,11 @@
+label: EXAMPLE_GAME
+file: /SETUP.EXE;1 12 b1561461 "setup-bytes\n"
+file: /DATA/Level01.DAT;1 10 eab02490 "level one\n"
+file: /DATA/README. 7 16e490b3 "readme\n"
+file: /EMPTY.BIN;1 0 00000000 ""
+lines:
+  data/level01.dat 10 eab02490
+  data/readme 7 16e490b3
+  empty.bin 0 00000000
+  setup.exe 12 b1561461
+identity: sha256:11e6d8ac81d07c754cea155988831f80ce9f548096750ad4076c3f7a5052159e

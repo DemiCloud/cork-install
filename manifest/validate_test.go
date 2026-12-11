@@ -142,7 +142,8 @@ func TestValidateRules(t *testing.T) {
 
 		// shortcut
 		{"shortcut ok", shortcut("Game", "game.exe", "workdir = \"bin\"\n"), ""},
-		{"shortcut workdir dot", shortcut("a", "game.exe", "workdir = \".\"\n"), "shortcut[0].workdir"},
+		{"shortcut workdir dot", shortcut("a", "game.exe", "workdir = \".\"\n"), ""},
+		{"shortcut workdir dot-slash", shortcut("a", "game.exe", "workdir = \"./bin\"\n"), "shortcut[0].workdir"},
 		{"shortcut name slash", shortcut("a/b", "game.exe", ""), "shortcut[0].name"},
 		{"shortcut name backslash", shortcut(`a\\b`, "game.exe", ""), "shortcut[0].name"},
 		{"shortcut name colon", shortcut("a:b", "game.exe", ""), "shortcut[0].name"},
