@@ -379,6 +379,10 @@ func (m *Manifest) Validate() error {
 			errs = append(errs, fmt.Errorf("reg[%d] duplicates an earlier key and name", i))
 		}
 		regSeen[regID] = true
+		// Win98 REGEDIT /S silently drops a non-string default value.
+		if regName == "" && reg.Type != "" && reg.Type != "string" && validRegTypes[reg.Type] {
+			errs = append(errs, fmt.Errorf("reg[%d] default value must be type string (Win98 REGEDIT ignores other types)", i))
+		}
 
 		if !validRegTypes[reg.Type] {
 			errs = append(errs, fmt.Errorf("reg[%d].type invalid type %q", i, reg.Type))

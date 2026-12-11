@@ -126,6 +126,13 @@ func TestValidateRules(t *testing.T) {
 		{"ph in shortcut target", shortcut("a", "${a}", "") + ph("a"), "not allowed here"},
 		{"ph in shortcut args", shortcut("a", "game.exe", "args = \"${a}\"\n") + ph("a"), ""},
 
+		// default value must be a string
+		{"default string ok", regStr(K, "@", "'d'"), ""},
+		{"default binary", "\n[[reg]]\nkey = '" + K + "'\nname = '@'\ntype = 'binary'\nvalue = 'aa'\n", "default value must be type string"},
+		{"default dword empty name", "\n[[reg]]\nkey = '" + K + "'\nname = ''\ntype = 'dword'\nvalue = 1\n", "default value must be type string"},
+		{"default multi_string", "\n[[reg]]\nkey = '" + K + "'\nname = '@'\ntype = 'multi_string'\nvalue = []\n", "default value must be type string"},
+		{"named binary ok", "\n[[reg]]\nkey = '" + K + "'\nname = 'b'\ntype = 'binary'\nvalue = 'aa'\n", ""},
+
 		// ini
 		{"ini ok", iniWith("g.ini", "S", "k", "v"), ""},
 		{"ini bad path", iniWith("../g.ini", "S", "k", "v"), "ini[0]"},

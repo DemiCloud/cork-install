@@ -12,5 +12,5 @@ archive = "."
 [[reg]]
 key = 'HKEY_CURRENT_USER\K'
 name = '@'
-type = 'binary'
-value = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+type = 'dword'
+value = 1
