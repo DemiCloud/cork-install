@@ -187,6 +187,9 @@ func ValidatePath(p string) error {
 	return nil
 }
 
+// Fold lowercases ASCII letters only, the case folding of the manifest rules.
+func Fold(s string) string { return asciiFold(s) }
+
 func asciiFold(s string) string {
 	var sb strings.Builder
 	sb.Grow(len(s))
