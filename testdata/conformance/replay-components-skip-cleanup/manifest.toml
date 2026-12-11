@@ -1,0 +1,52 @@
+schema_version = 1
+cleanup = ["setup.tmp"]
+[[media]]
+disc = 1
+label = "DISC1"
+identity = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[source]
+extractor = "loose"
+archive = "."
+
+[[component]]
+name = "main"
+default = true
+
+[[component]]
+name = "fr"
+
+[[file]]
+from = "a.dat"
+to = "a.dat"
+size = 10
+sha256 = "62e1631ef3faf6dfd977a86251e4f3db7da7236f890efb92f5089fca41fe6f8b"
+component = "main"
+
+[[file]]
+from = "a.dat"
+to = "fr.dat"
+size = 10
+sha256 = "62e1631ef3faf6dfd977a86251e4f3db7da7236f890efb92f5089fca41fe6f8b"
+component = "fr"
+
+[[file]]
+from = "b.tmp"
+to = "setup.tmp"
+size = 10
+sha256 = "ca8071aaabbacf06be64998b541131f27676669a8721c33f3461fdef1f9c6c1d"
+
+[[file]]
+from = "c.dll"
+to = "Sys/MSVCRT.DLL"
+size = 12
+sha256 = "594ef64d60aa9cea4036fd58404ffdef2cb45e80b33e39d61810ab359d4abdee"
+
+[[file]]
+from = "e.dat"
+to = "e.dat"
+size = 10
+sha256 = "ca8071aaabbacf06be64998b541131f27676669a8721c33f3461fdef1f9c6c1d"
+
+[[skip]]
+name = "msvcrt.dll"

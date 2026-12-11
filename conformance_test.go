@@ -5,6 +5,7 @@ package install
 import (
 	"bytes"
 	"flag"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,9 @@ func TestConformance(t *testing.T) {
 			}
 			m, perr := manifest.Parse(bytes.NewReader(data))
 			if want, err := os.ReadFile(filepath.Join(dir, "ERROR")); err == nil {
+				if perr == nil && hasSource(dir) {
+					_, _, perr = replayVector(t, dir, m)
+				}
 				if perr == nil {
 					t.Fatal("expected an error, got none")
 				}
@@ -46,6 +50,10 @@ func TestConformance(t *testing.T) {
 			}
 			if perr != nil {
 				t.Fatalf("unexpected error: %v", perr)
+			}
+			if hasSource(dir) {
+				checkReplay(t, dir, m)
+				return
 			}
 			if len(m.Reg) == 0 {
 				return
@@ -100,5 +108,61 @@ func TestConformance(t *testing.T) {
 				t.Errorf("INSTALL.REG differs\ngot  %q\nwant %q", got.Bytes(), want)
 			}
 		})
+	}
+}
+
+func hasSource(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, "source"))
+	return err == nil && st.IsDir()
+}
+
+func replayVector(t *testing.T, dir string, m *manifest.Manifest) (*Result, *MemWriter, error) {
+	t.Helper()
+	w := &MemWriter{}
+	res, err := Replay(m, Options{Discs: []fs.FS{os.DirFS(filepath.Join(dir, "source"))}}, w)
+	return res, w, err
+}
+
+// checkReplay replays a vector that has source/ and compares the written
+// tree with expected/ (path case included) and the hash with HASH.
+func checkReplay(t *testing.T, dir string, m *manifest.Manifest) {
+	t.Helper()
+	res, w, err := replayVector(t, dir, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{}
+	exp := filepath.Join(dir, "expected")
+	err = filepath.WalkDir(exp, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(exp, p)
+		want[filepath.ToSlash(rel)] = b
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, b := range want {
+		got, ok := w.Files[p]
+		if !ok {
+			t.Errorf("missing output %s", p)
+		} else if !bytes.Equal(got, b) {
+			t.Errorf("%s differs\ngot  %q\nwant %q", p, got, b)
+		}
+	}
+	for p := range w.Files {
+		if _, ok := want[p]; !ok {
+			t.Errorf("unexpected output %s", p)
+		}
+	}
+	hash, err := os.ReadFile(filepath.Join(dir, "HASH"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Hash != strings.TrimSpace(string(hash)) {
+		t.Errorf("hash %s, want %s", res.Hash, strings.TrimSpace(string(hash)))
 	}
 }

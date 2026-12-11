@@ -1,0 +1,52 @@
+schema_version = 1
+
+[[media]]
+disc = 1
+label = "DISC1"
+identity = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[source]
+extractor = "loose"
+archive = "."
+
+[[file]]
+from = "g.ini"
+to = "Game/g.ini"
+size = 35
+sha256 = "3e9806804929ca13874bfb5ef7c9e37f9b86a59fdedca5f6dfeffae79b9b75f7"
+
+[[ini]]
+file = "game/G.INI"
+section = "video"
+key = "mode"
+value = "2"
+
+[[ini]]
+file = "Game/g.ini"
+section = "Video"
+key = "Depth"
+value = "16"
+
+[[ini]]
+file = "game/g.ini"
+section = "New"
+key = "k"
+value = "v"
+
+[[ini]]
+file = "game/g.ini"
+section = "sound"
+key = "VOL"
+value = "9"
+
+[[ini]]
+file = "fresh.ini"
+section = "A"
+key = "k"
+value = "1"
+
+[[reg]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Example Co\Game'
+name = 'Path'
+type = 'string'
+value = 'C:\\Game'
