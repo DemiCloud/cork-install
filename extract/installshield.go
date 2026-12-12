@@ -171,6 +171,31 @@ func (s *InstallShield) parse(hdr string) error {
 	if b, err = isReadAt(s.fsys, hdr, cdo, need); err != nil {
 		return err
 	}
+	if s.major < 6 {
+		// File descriptors can sit past the extent the header fields give
+		// (seen on a 3 KiB data1.cab); grow the read to cover them.
+		ft, nd, nf := int(binary.LittleEndian.Uint32(b[0xc:])), int(binary.LittleEndian.Uint32(b[0x1c:])), int(binary.LittleEndian.Uint32(b[0x28:]))
+		if nd >= 0 && nd <= 1<<20 && nf >= 0 && nf <= 1<<20 {
+			want := need
+			for i := 0; i < nf; i++ {
+				o := ft + 4*(nd+i)
+				if o < 0 || o+4 > len(b) {
+					break
+				}
+				if n := ft + int(binary.LittleEndian.Uint32(b[o:])) + 0x3a; n > want && n <= 1<<28 {
+					want = n
+				}
+			}
+			if st, err := fs.Stat(s.fsys, hdr); err == nil && cdo+int64(want) > st.Size() {
+				want = int(st.Size() - cdo)
+			}
+			if want > len(b) {
+				if b, err = isReadAt(s.fsys, hdr, cdo, want); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	u32 := func(o int) int {
 		if o < 0 || o+4 > len(b) {
 			return -1
