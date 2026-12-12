@@ -366,6 +366,7 @@ func Scan(fsys fs.FS, opt Options) (*Result, error) {
 	}
 	if plan == nil {
 		res.Notes = append(res.Notes, "no registry, INI or shortcut operations recorded")
+		res.Notes = append(res.Notes, scriptNotes(fsys)...)
 	}
 	if len(m.File) == 0 {
 		return nil, errors.New("scan: no files to install")
