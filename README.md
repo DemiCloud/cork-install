@@ -12,7 +12,10 @@ InstallShield `ISc(` cabinets. Inno is not implemented. The contract is cork `do
 - `cork-install scan [-label L] [-loose] [-o FILE] DIR` drafts a manifest
   (files only, no registry/INI) from an extracted disc: InstallShield and
   CAB payloads, or loose discs with an InstallShield 3 script. Own and DOS
-  installers are reported as `unknown` (exit 3).
+  installers are reported as `unknown` (exit 3). Known redistributables are
+  listed under `[[skip]]`.
+- `cork-install install [-label L] [-loose] [-m FILE] DIR OUT` scans DIR (or
+  uses the manifest FILE) and replays it into the directory OUT.
 - Pure Go, no cgo, no external programs, deterministic output.
 - Input is a list of `fs.FS` (one per disc); output goes through a supplied
   writer.
