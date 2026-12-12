@@ -69,7 +69,7 @@ func TestLooseAmbiguousAndSymlink(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	if _, err := New("installshield", "x.cab", fstest.MapFS{}); !errors.Is(err, ErrUnsupported) {
+	if _, err := New("inno", "x.cab", fstest.MapFS{}); !errors.Is(err, ErrUnsupported) {
 		t.Fatal(err)
 	}
 	if _, err := New("zip", "x", fstest.MapFS{}); err == nil {
