@@ -8,8 +8,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/DemiCloud/cork-install/manifest"
 	"github.com/DemiCloud/cork-install/regedit"
@@ -111,15 +113,41 @@ func TestConformance(t *testing.T) {
 	}
 }
 
+// hasSource reports whether a vector has disc 1's files: a source/ folder,
+// or source.list for names that differ only by case, which a Go module zip
+// and case-insensitive checkouts cannot hold as files.
 func hasSource(dir string) bool {
-	st, err := os.Stat(filepath.Join(dir, "source"))
-	return err == nil && st.IsDir()
+	if st, err := os.Stat(filepath.Join(dir, "source")); err == nil && st.IsDir() {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(dir, "source.list"))
+	return err == nil
+}
+
+// vectorSource returns disc 1's files: source/, or source.list's lines, each
+// a path and a quoted Go string of its content.
+func vectorSource(t *testing.T, dir string) fs.FS {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "source.list"))
+	if err != nil {
+		return os.DirFS(filepath.Join(dir, "source"))
+	}
+	files := fstest.MapFS{}
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		name, quoted, ok := strings.Cut(line, " ")
+		content, err := strconv.Unquote(quoted)
+		if !ok || err != nil {
+			t.Fatalf("%s/source.list: bad line %q", dir, line)
+		}
+		files[name] = &fstest.MapFile{Data: []byte(content)}
+	}
+	return files
 }
 
 func replayVector(t *testing.T, dir string, m *manifest.Manifest) (*Result, *MemWriter, error) {
 	t.Helper()
 	w := &MemWriter{}
-	res, err := Replay(m, Options{Discs: []fs.FS{os.DirFS(filepath.Join(dir, "source"))}}, w)
+	res, err := Replay(m, Options{Discs: []fs.FS{vectorSource(t, dir)}}, w)
 	return res, w, err
 }
 
