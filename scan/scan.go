@@ -344,12 +344,35 @@ func Scan(fsys fs.FS, opt Options) (*Result, error) {
 	if len(m.File) == 0 {
 		return nil, errors.New("scan: no files to install")
 	}
+	skipSeen := map[string]bool{}
+	for _, f := range m.File {
+		base := path.Base(f.To)
+		key := manifest.Fold(base) + "\x00" + f.SHA256
+		if redistFiles[manifest.Fold(base)] && !skipSeen[key] {
+			skipSeen[key] = true
+			m.Skip = append(m.Skip, manifest.Skip{Name: base, SHA256: f.SHA256})
+		}
+	}
+	if len(m.Skip) > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("%d redistributable file(s) listed under [[skip]] (matched by name and hash)", len(m.Skip)))
+	}
 	m.Meta["scan_family"] = res.Family
 	if err := m.Validate(); err != nil {
 		return nil, fmt.Errorf("scan: draft is invalid: %w", err)
 	}
 	res.Manifest = m
 	return res, nil
+}
+
+// redistFiles are runtime libraries Cork provides itself (cork
+// docs/install.md, [[skip]]). Folded names.
+var redistFiles = map[string]bool{
+	"msvcrt.dll": true, "msvcrt20.dll": true, "msvcrt40.dll": true,
+	"msvcirt.dll": true, "msvcp50.dll": true, "msvcp60.dll": true, "msvcrt50.dll": true,
+	"mfc40.dll": true, "mfc42.dll": true, "mfc42u.dll": true, "mfcans32.dll": true,
+	"comctl32.dll": true, "ctl3d32.dll": true, "ctl3dv2.dll": true,
+	"dsetup.dll": true, "dsetup32.dll": true, "dxsetup.exe": true, "dxsetup.dll": true,
+	"ddraw.dll": true, "dsound.dll": true, "dinput.dll": true, "d3drm.dll": true, "d3dim.dll": true,
 }
 
 // installerFile reports installer-internal names, folded.

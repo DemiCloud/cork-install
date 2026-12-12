@@ -15,8 +15,14 @@ type draft struct {
 	SchemaVersion int              `toml:"schema_version"`
 	Media         []manifest.Media `toml:"media"`
 	Source        manifest.Source  `toml:"source"`
+	Skip          []draftSkip      `toml:"skip,omitempty"`
 	File          []draftFile      `toml:"file"`
 	Meta          map[string]any   `toml:"meta,omitempty"`
+}
+
+type draftSkip struct {
+	Name   string `toml:"name"`
+	SHA256 string `toml:"sha256"`
 }
 
 type draftFile struct {
@@ -31,6 +37,9 @@ type draftFile struct {
 // media, source, files and meta.
 func Write(w io.Writer, m *manifest.Manifest) error {
 	d := draft{SchemaVersion: m.SchemaVersion, Media: m.Media, Source: m.Source, Meta: m.Meta}
+	for _, s := range m.Skip {
+		d.Skip = append(d.Skip, draftSkip{Name: s.Name, SHA256: s.SHA256})
+	}
 	for _, f := range m.File {
 		d.File = append(d.File, draftFile{Media: f.Media, From: f.From, Size: f.Size, SHA256: f.SHA256, To: f.To})
 	}

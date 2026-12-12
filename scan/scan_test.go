@@ -90,6 +90,24 @@ func TestScanUnknownNeedsForce(t *testing.T) {
 	}
 }
 
+func TestScanSkipsRedistributables(t *testing.T) {
+	fsys := fstest.MapFS{"setup.ins": file("i"), "g.exe": file("g"), "bin/MSVCRT.DLL": file("rt")}
+	res, err := Scan(fsys, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Manifest.Skip) != 1 || res.Manifest.Skip[0].Name != "MSVCRT.DLL" || res.Manifest.Skip[0].SHA256 == "" {
+		t.Fatalf("skip %+v", res.Manifest.Skip)
+	}
+	var b bytes.Buffer
+	if err := Write(&b, res.Manifest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manifest.Parse(&b); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGlobFor(t *testing.T) {
 	if g := globFor([]string{"A/Setup1.cab", "A/Setup2.cab", "A/Setup3.cab"}); g != "A/Setup?.cab" {
 		t.Fatalf("glob %q", g)
