@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"compress/flate"
 	"encoding/binary"
-	"errors"
 	"io"
 	"math/rand"
 	"os"
@@ -28,13 +27,19 @@ func makeCab(files []tfile, method uint16, reserve bool) []byte {
 	for _, f := range files {
 		all = append(all, f.data...)
 	}
+	var lz [][]byte
+	if method&0xff == 3 {
+		lz = lzxEncode(all, rand.New(rand.NewSource(3)))
+	}
 	var blocks [][]byte // wire form of each CFDATA after the 8-byte header
 	var ulens []int
 	prev := []byte(nil)
 	for off := 0; off < len(all) || off == 0; off += 32768 {
 		end := min(off+32768, len(all))
 		chunk := all[off:end]
-		if method == 1 {
+		if lz != nil {
+			blocks = append(blocks, lz[len(blocks)])
+		} else if method == 1 {
 			var b bytes.Buffer
 			b.WriteString("CK")
 			w, _ := flate.NewWriterDict(&b, flate.DefaultCompression, prev)
@@ -128,7 +133,7 @@ func testFiles() []tfile {
 }
 
 func TestCabRoundTrip(t *testing.T) {
-	for _, method := range []uint16{0, 1} {
+	for _, method := range []uint16{0, 1, 0x0f03} {
 		for _, reserve := range []bool{false, true} {
 			files := testFiles()
 			fsys := fstest.MapFS{"DISC/SETUP.CAB": {Data: makeCab(files, method, reserve)}}
@@ -183,26 +188,13 @@ func TestCabCorrupt(t *testing.T) {
 	}
 }
 
-func TestCabLZXUnsupported(t *testing.T) {
-	x, err := NewCab(fstest.MapFS{"a.cab": {Data: makeCab(testFiles(), 3, false)}}, "a.cab")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.List(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.Open("empty"); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("want ErrUnsupported, got %v", err)
-	}
-}
-
 // cabextract is an independent check of structure and checksums.
 func TestCabAgainstCabextract(t *testing.T) {
 	path, err := exec.LookPath("cabextract")
 	if err != nil {
 		t.Skip("cabextract not installed")
 	}
-	for _, method := range []uint16{0, 1} {
+	for _, method := range []uint16{0, 1, 0x0f03} {
 		files := testFiles()
 		dir := t.TempDir()
 		cab := filepath.Join(dir, "t.cab")

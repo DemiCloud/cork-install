@@ -183,10 +183,11 @@ func (c *Cab) folder(i int) ([]byte, error) {
 	}
 	fo := c.folders[i]
 	method := int(fo.comp & 0xff)
-	if method != cabNone && method != cabMSZip {
+	if method != cabNone && method != cabMSZip && method != cabLZX {
 		return nil, fmt.Errorf("cab: %w: compression type %d", ErrUnsupported, method)
 	}
-	var out []byte
+	var out, lzxIn []byte
+	var lzxSizes []int
 	off := int(fo.off)
 	for n := 0; n < int(fo.blocks); n++ {
 		if off < 0 || off+8+c.cbData > len(c.data) {
@@ -204,7 +205,10 @@ func (c *Cab) folder(i int) ([]byte, error) {
 		if len(out)+cu > cabMaxFolder {
 			return nil, errors.New("cab: folder too large")
 		}
-		if method == cabNone {
+		if method == cabLZX {
+			lzxIn = append(lzxIn, blk...)
+			lzxSizes = append(lzxSizes, cu)
+		} else if method == cabNone {
 			if cb != cu {
 				return nil, errors.New("cab: stored block size mismatch")
 			}
@@ -225,6 +229,12 @@ func (c *Cab) folder(i int) ([]byte, error) {
 			}
 		}
 		off = body + cb
+	}
+	if method == cabLZX {
+		var err error
+		if out, err = lzxDecode(lzxIn, lzxSizes, int(fo.comp>>8)&0x1f); err != nil {
+			return nil, fmt.Errorf("cab: %w", err)
+		}
 	}
 	c.cache[i] = out
 	return out, nil
