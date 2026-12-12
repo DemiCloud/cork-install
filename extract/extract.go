@@ -34,7 +34,7 @@ func New(kind, archive string, fsys fs.FS) (Extractor, error) {
 	case "loose":
 		return NewLoose(fsys, archive)
 	case "cab":
-		return NewCab(fsys, archive)
+		return NewCabSet(fsys, archive)
 	case "installshield":
 		return NewInstallShield(fsys, archive)
 	case "inno":
