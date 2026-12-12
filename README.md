@@ -5,7 +5,9 @@ replays it: a *manifest* records what an installer does, and a *replayer*
 applies it to the files extracted from the disc, producing the installed
 tree, `INSTALL.REG` and INI files for the cork runtime. No Windows needed.
 
-Status: skeleton. The contract is cork `docs/install.md`.
+Status: replayer, regedit, INI, output hash, and extractors for loose files,
+Microsoft CAB (stored/MSZIP/LZX, globbed multi-cabinet sets) and
+InstallShield `ISc(` cabinets. Inno is not implemented. The contract is cork `docs/install.md`.
 
 - Pure Go, no cgo, no external programs, deterministic output.
 - Input is a list of `fs.FS` (one per disc); output goes through a supplied
