@@ -9,6 +9,10 @@ Status: replayer, regedit, INI, output hash, and extractors for loose files,
 Microsoft CAB (stored/MSZIP/LZX, globbed multi-cabinet sets) and
 InstallShield `ISc(` cabinets. Inno is not implemented. The contract is cork `docs/install.md`.
 
+- `cork-install scan [-label L] [-loose] [-o FILE] DIR` drafts a manifest
+  (files only, no registry/INI) from an extracted disc: InstallShield and
+  CAB payloads, or loose discs with an InstallShield 3 script. Own and DOS
+  installers are reported as `unknown` (exit 3).
 - Pure Go, no cgo, no external programs, deterministic output.
 - Input is a list of `fs.FS` (one per disc); output goes through a supplied
   writer.
