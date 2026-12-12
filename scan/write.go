@@ -12,12 +12,15 @@ import (
 // The draft only ever sets a few fields, so it is encoded through slim
 // mirror types that leave empty ones out.
 type draft struct {
-	SchemaVersion int              `toml:"schema_version"`
-	Media         []manifest.Media `toml:"media"`
-	Source        manifest.Source  `toml:"source"`
-	Skip          []draftSkip      `toml:"skip,omitempty"`
-	File          []draftFile      `toml:"file"`
-	Meta          map[string]any   `toml:"meta,omitempty"`
+	SchemaVersion int                 `toml:"schema_version"`
+	Media         []manifest.Media    `toml:"media"`
+	Source        manifest.Source     `toml:"source"`
+	Skip          []draftSkip         `toml:"skip,omitempty"`
+	File          []draftFile         `toml:"file"`
+	Reg           []manifest.Reg      `toml:"reg,omitempty"`
+	INI           []manifest.INI      `toml:"ini,omitempty"`
+	Shortcut      []manifest.Shortcut `toml:"shortcut,omitempty"`
+	Meta          map[string]any      `toml:"meta,omitempty"`
 }
 
 type draftSkip struct {
@@ -34,9 +37,9 @@ type draftFile struct {
 }
 
 // Write encodes a scan draft as TOML. It covers only what Scan produces:
-// media, source, files and meta.
+// media, source, files, registry, INI, shortcuts and meta.
 func Write(w io.Writer, m *manifest.Manifest) error {
-	d := draft{SchemaVersion: m.SchemaVersion, Media: m.Media, Source: m.Source, Meta: m.Meta}
+	d := draft{SchemaVersion: m.SchemaVersion, Media: m.Media, Source: m.Source, Reg: m.Reg, INI: m.INI, Shortcut: m.Shortcut, Meta: m.Meta}
 	for _, s := range m.Skip {
 		d.Skip = append(d.Skip, draftSkip{Name: s.Name, SHA256: s.SHA256})
 	}

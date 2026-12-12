@@ -282,10 +282,34 @@ func Scan(fsys fs.FS, opt Options) (*Result, error) {
 		}
 	}
 
+	var plan *msiPlan
 	if ex != nil {
-		res.Notes = append(res.Notes, "files go to game/<name inside the archive>; the real directory mapping lives in the installer script")
-		for _, e := range entries {
-			addFile(seen, m, res, ex, e.Name, e.Name)
+		if res.Family == FamilyCab {
+			plan = findMSIPlan(fsys, res)
+		}
+		if plan != nil {
+			unmapped := 0
+			for _, e := range entries {
+				rel, ok := plan.files[manifest.Fold(e.Name)]
+				if !ok {
+					unmapped++
+					continue
+				}
+				addFile(seen, m, res, ex, e.Name, rel)
+			}
+			if unmapped > 0 {
+				res.Notes = append(res.Notes, fmt.Sprintf("msi: %d cabinet entries have no File row or install outside INSTALLDIR, left out", unmapped))
+			}
+			m.Reg, m.INI, m.Shortcut = plan.reg, plan.ini, plan.shortcuts
+			res.Notes = append(res.Notes, plan.notes...)
+			if plan.product != "" {
+				m.Meta["title"] = plan.product
+			}
+		} else {
+			res.Notes = append(res.Notes, "files go to game/<name inside the archive>; the real directory mapping lives in the installer script")
+			for _, e := range entries {
+				addFile(seen, m, res, ex, e.Name, e.Name)
+			}
 		}
 	} else {
 		var markers []string
@@ -340,7 +364,9 @@ func Scan(fsys fs.FS, opt Options) (*Result, error) {
 			res.Notes = append(res.Notes, "left out (installer files): "+strings.Join(markers, ", "))
 		}
 	}
-	res.Notes = append(res.Notes, "no registry, INI or shortcut operations recorded")
+	if plan == nil {
+		res.Notes = append(res.Notes, "no registry, INI or shortcut operations recorded")
+	}
 	if len(m.File) == 0 {
 		return nil, errors.New("scan: no files to install")
 	}

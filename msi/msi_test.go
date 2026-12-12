@@ -4,6 +4,7 @@ package msi
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -21,7 +22,7 @@ func TestDump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Directory", "Registry", "IniFile", "Shortcut", "Property"} {
+	for _, name := range strings.Split(os.Getenv("MSI_TABLES"), ",") {
 		tb := db.Tables[name]
 		if tb == nil {
 			t.Logf("%s: absent", name)
@@ -29,7 +30,7 @@ func TestDump(t *testing.T) {
 		}
 		t.Logf("%s %v (%d rows)", name, tb.Cols, len(tb.Rows))
 		for i, r := range tb.Rows {
-			if i >= 12 {
+			if i >= 60 {
 				break
 			}
 			t.Logf("  %q", r)
