@@ -117,6 +117,9 @@ func (l *Loose) Open(name string) (io.ReadCloser, error) {
 	return f, nil
 }
 
+// maxLooseDepth bounds directory nesting in List.
+const maxLooseDepth = 64
+
 func (l *Loose) List() ([]Entry, error) {
 	var out []Entry
 	err := fs.WalkDir(l.fsys, l.root, func(p string, d fs.DirEntry, err error) error {
@@ -127,6 +130,10 @@ func (l *Loose) List() ([]Entry, error) {
 			return fmt.Errorf("symlink %q not allowed", p)
 		}
 		if d.IsDir() {
+			// A hostile fs.FS can loop a directory back on an ancestor.
+			if strings.Count(p, "/") >= maxLooseDepth {
+				return fmt.Errorf("directory %q nested deeper than %d", p, maxLooseDepth)
+			}
 			return nil
 		}
 		info, err := d.Info()
