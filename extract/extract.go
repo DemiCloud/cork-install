@@ -33,7 +33,9 @@ func New(kind, archive string, fsys fs.FS) (Extractor, error) {
 	switch kind {
 	case "loose":
 		return NewLoose(fsys, archive)
-	case "cab", "installshield", "inno":
+	case "cab":
+		return NewCab(fsys, archive)
+	case "installshield", "inno":
 		return nil, fmt.Errorf("%w: %q", ErrUnsupported, kind)
 	}
 	return nil, fmt.Errorf("unknown extractor %q", kind)
