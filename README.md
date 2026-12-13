@@ -13,7 +13,9 @@ InstallShield `ISc(` cabinets. Inno is not implemented. The contract is cork `do
   (files only, no registry/INI) from an extracted disc: InstallShield and
   CAB payloads, or loose discs with an InstallShield 3 script. Own and DOS
   installers are reported as `unknown` (exit 3). Known redistributables are
-  listed under `[[skip]]`.
+  listed under `[[skip]]`. Notes also name the installer technologies found
+  from setup-program signatures (`scan.DetectInstaller`: InstallShield,
+  Inno, NSIS, Wise, MSI, Sierra), without running anything.
 - `cork-install install [-label L] [-loose] [-m FILE] DIR OUT` scans DIR (or
   uses the manifest FILE) and replays it into the directory OUT.
 - `Result.Dirs` lists the manifest's `[[dir]]` entries (empty output
