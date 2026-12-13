@@ -190,6 +190,26 @@ func globFor(names []string) string {
 
 // Scan classifies fsys and drafts a manifest.
 func Scan(fsys fs.FS, opt Options) (*Result, error) {
+	res, err := scanDisc(fsys, opt)
+	if err != nil {
+		return nil, err
+	}
+	if kinds, derr := DetectInstaller(fsys); derr == nil && len(kinds) > 0 {
+		names := make([]string, len(kinds))
+		for i, k := range kinds {
+			names[i] = string(k)
+		}
+		res.Notes = append(res.Notes, "installer signatures: "+strings.Join(names, ", "))
+		for _, k := range kinds {
+			if k == KindInno && res.Manifest == nil {
+				res.Notes = append(res.Notes, "inno: Inno Setup payloads cannot be extracted yet, record the install")
+			}
+		}
+	}
+	return res, nil
+}
+
+func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 	id, err := Identity(fsys, opt.Label)
 	if err != nil {
 		return nil, err
