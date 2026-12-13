@@ -101,6 +101,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	for _, d := range res.Dirs {
+		if err := os.MkdirAll(filepath.Join(fl.Arg(1), filepath.FromSlash(d)), 0o755); err != nil {
+			return fail(err)
+		}
+	}
 	for _, w := range res.Warnings {
 		fmt.Fprintln(stderr, "warning:", w)
 	}

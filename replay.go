@@ -57,6 +57,7 @@ type Result struct {
 	Files     []outhash.Entry // every written file, INI files and INSTALL.REG included
 	Reg       []byte          // INSTALL.REG, nil when the manifest has no registry entries
 	INI       []string        // output paths of the INI files
+	Dirs      []string        // [[dir]] paths of selected components, sorted; the consumer creates them
 	Hash      string          // sha256:<hex> over Files
 	Warnings  []string
 	Shortcuts []manifest.Shortcut // args expanded
@@ -245,6 +246,12 @@ func Replay(m *manifest.Manifest, opt Options, w Writer) (*Result, error) {
 			return nil, fmt.Errorf("%s collides with a directory in the output tree", RegFile)
 		}
 	}
+	for _, d := range m.Dir {
+		if d.Component == "" || selected[d.Component] {
+			res.Dirs = append(res.Dirs, d.To)
+		}
+	}
+	sort.Slice(res.Dirs, func(i, j int) bool { return manifest.Fold(res.Dirs[i]) < manifest.Fold(res.Dirs[j]) })
 	sum, err := outhash.Sum(entries)
 	if err != nil {
 		return nil, err

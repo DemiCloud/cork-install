@@ -26,6 +26,7 @@ type Manifest struct {
 	Source        Source                 `toml:"source"`
 	Component     []Component            `toml:"component"`
 	File          []File                 `toml:"file"`
+	Dir           []Dir                  `toml:"dir"`
 	Skip          []Skip                 `toml:"skip"`
 	Reg           []Reg                  `toml:"reg"`
 	INI           []INI                  `toml:"ini"`
@@ -61,6 +62,12 @@ type File struct {
 	CRC32     string `toml:"crc32"`
 	To        string `toml:"to"`
 	Target    string `toml:"target"`
+}
+
+// Dir is an output directory created even when no file lands in it.
+type Dir struct {
+	Component string `toml:"component"`
+	To        string `toml:"to"`
 }
 
 type Skip struct {
@@ -331,6 +338,23 @@ func (m *Manifest) Validate() error {
 		}
 	}
 
+	dirFold := make(map[string]string)
+	for i, d := range m.Dir {
+		checkString(d.To, fmt.Sprintf("dir[%d].to", i))
+		if err := ValidatePath(d.To); err != nil {
+			errs = append(errs, fmt.Errorf("dir[%d].to invalid path: %w", i, err))
+			continue
+		}
+		if d.Component != "" && !compMap[d.Component] {
+			errs = append(errs, fmt.Errorf("dir[%d] refers to undeclared component %q", i, d.Component))
+		}
+		folded := asciiFold(d.To)
+		if orig, ok := dirFold[folded]; ok {
+			errs = append(errs, fmt.Errorf("dir[%d].to %q collides after case folding with %q", i, d.To, orig))
+		}
+		dirFold[folded] = d.To
+	}
+
 	for i, s := range m.Skip {
 		checkString(s.Name, fmt.Sprintf("skip[%d].name", i))
 		if s.Name == "" {
@@ -523,6 +547,9 @@ func (m *Manifest) Validate() error {
 		noPH(f.From, fmt.Sprintf("file[%d].from", i))
 		noPH(f.To, fmt.Sprintf("file[%d].to", i))
 	}
+	for i, d := range m.Dir {
+		noPH(d.To, fmt.Sprintf("dir[%d].to", i))
+	}
 	for i, s := range m.Skip {
 		noPH(s.Name, fmt.Sprintf("skip[%d].name", i))
 	}
@@ -565,6 +592,17 @@ func (m *Manifest) Validate() error {
 		}
 		if _, ok := written[asciiFold(ini.File)]; !ok {
 			written[asciiFold(ini.File)] = ini.File
+		}
+	}
+	for i, d := range m.Dir {
+		folded := asciiFold(d.To)
+		for j := 0; j <= len(folded); j++ {
+			if j < len(folded) && folded[j] != '/' {
+				continue
+			}
+			if other, ok := written[folded[:j]]; ok && folded[:j] != "" {
+				errs = append(errs, fmt.Errorf("dir[%d].to %q lies inside or is the file %q", i, d.To, other))
+			}
 		}
 	}
 	for folded, orig := range written {

@@ -100,6 +100,10 @@ func fileEntry(extra string) string {
 	return "\n[[file]]\nmedia = 1\nfrom = \"b.exe\"\nsize = 1\nsha256 = \"" + hex0 + "\"\nto = \"b.exe\"\n" + extra
 }
 
+func dirEntry(to string, extra ...string) string {
+	return "\n[[dir]]\nto = \"" + to + "\"\n" + strings.Join(extra, "")
+}
+
 const K = `HKEY_CURRENT_USER\K`
 
 // TestValidateRules appends a fragment to validBase and checks the result
@@ -125,6 +129,17 @@ func TestValidateRules(t *testing.T) {
 		{"ph in file to", fileEntry("") + strings.Replace(fileEntry(""), `to = "b.exe"`, `to = "${a}"`, 1) + ph("a"), "not allowed here"},
 		{"ph in shortcut target", shortcut("a", "${a}", "") + ph("a"), "not allowed here"},
 		{"ph in shortcut args", shortcut("a", "game.exe", "args = \"${a}\"\n") + ph("a"), ""},
+
+		// directories
+		{"dir ok", dirEntry("game/SCRATCH"), ""},
+		{"dir with file inside ok", fileEntry("") + dirEntry("b.exe.d"), ""},
+		{"dir bad path", dirEntry("../x"), "dir[0].to"},
+		{"dir empty", dirEntry(""), "dir[0].to"},
+		{"dir duplicate", dirEntry("a/B") + dirEntry("A/b"), "collides"},
+		{"dir is a file", fileEntry("") + dirEntry("B.EXE"), "inside or is the file"},
+		{"dir inside a file", fileEntry("") + dirEntry("b.exe/x"), "inside or is the file"},
+		{"dir undeclared component", dirEntry("x", "component = \"nope\"\n"), "undeclared component"},
+		{"ph in dir", dirEntry("${a}") + ph("a"), "not allowed here"},
 
 		// default value must be a string
 		{"default string ok", regStr(K, "@", "'d'"), ""},

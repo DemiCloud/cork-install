@@ -252,3 +252,25 @@ func TestReplayDiscMissing(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestReplayDirs(t *testing.T) {
+	d := []byte("x")
+	mf := head + "\n[[component]]\nname = \"main\"\ndefault = true\n[[component]]\nname = \"fr\"\n"
+	mf += fileTOML("a", "Game/a.dat", d, "")
+	mf += "\n[[dir]]\nto = \"Game/SCRATCH\"\n\n[[dir]]\nto = \"Game/Data\"\ncomponent = \"main\"\n"
+	mf += "\n[[dir]]\nto = \"Game/Fr\"\ncomponent = \"fr\"\n"
+	res, w, err := run(t, mf, map[string]string{"a": "x"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(res.Dirs, ","); got != "Game/Data,Game/SCRATCH" {
+		t.Fatalf("dirs: %q", got)
+	}
+	if len(w.Files) != 1 {
+		t.Fatalf("a dir wrote a file: %v", w.Files)
+	}
+	res, _, err = run(t, mf, map[string]string{"a": "x"}, Options{Components: []string{"fr"}})
+	if err != nil || strings.Join(res.Dirs, ",") != "Game/Fr,Game/SCRATCH" {
+		t.Fatalf("fr dirs: %v %v", res.Dirs, err)
+	}
+}
