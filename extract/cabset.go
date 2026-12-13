@@ -14,10 +14,12 @@ import (
 // CabSet presents several independent cabinets (Setup1.cab, Setup2.cab, ...)
 // as one source. It is selected by a glob in the manifest's archive, matched
 // ASCII case-insensitively against the names in the pattern's directory.
-// Cabinets that continue folders into one another are not supported.
+// Folders that continue from one cabinet into the next are decoded as one
+// stream, provided every cabinet of the chain is in the set.
 type CabSet struct {
 	cabs   []*Cab
-	byName map[string]int // folded name -> index into cabs, -1 if in several
+	byCab  map[string]*Cab // folded file name -> cabinet
+	byName map[string]int  // folded name -> index into cabs, -1 if in several
 }
 
 // NewCabSet opens archive as a single cabinet, or as a set when it contains
@@ -56,12 +58,14 @@ func NewCabSet(fsys fs.FS, archive string) (Extractor, error) {
 		return nil, fmt.Errorf("cab: no cabinet matches %q", archive)
 	}
 	sort.Strings(names)
-	cs := &CabSet{byName: map[string]int{}}
+	cs := &CabSet{byName: map[string]int{}, byCab: map[string]*Cab{}}
 	for i, n := range names {
-		c, err := NewCab(fsys, path.Join(dir, n))
+		c, err := newCabIn(fsys, path.Join(dir, n))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", n, err)
 		}
+		c.link = cs
+		cs.byCab[fold(n)] = c
 		cs.cabs = append(cs.cabs, c)
 		for k, j := range c.byName {
 			if _, dup := cs.byName[k]; dup || j < 0 {
