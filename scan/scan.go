@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,6 +26,7 @@ import (
 // Families a disc can be classified as.
 const (
 	FamilyInstallShield = "installshield" // ISc( cabinet set holding files
+	FamilyInno          = "inno"          // Inno Setup installer
 	FamilyCab           = "cab"           // MS CAB, single or a glob set
 	FamilyLoose         = "loose"         // payload sits on the disc
 	FamilyUnknown       = "unknown"       // own or DOS installer: record it
@@ -121,6 +123,30 @@ type cabCand struct {
 	mscab bool
 }
 
+// findInno lists setup.exe / install.exe candidates within two levels,
+// shallowest first.
+func findInno(fsys fs.FS) ([]string, error) {
+	var out []string
+	err := walk(fsys, func(p string, d fs.DirEntry) error {
+		if d.IsDir() || strings.Count(p, "/") > 2 || redistPath(p) {
+			return nil
+		}
+		switch manifest.Fold(path.Base(p)) {
+		case "setup.exe", "install.exe":
+			out = append(out, p)
+		}
+		return nil
+	})
+	sort.SliceStable(out, func(i, j int) bool {
+		di, dj := strings.Count(out[i], "/"), strings.Count(out[j], "/")
+		if di != dj {
+			return di < dj
+		}
+		return out[i] < out[j]
+	})
+	return out, err
+}
+
 // findCabs lists *.cab files within three directory levels, by magic.
 func findCabs(fsys fs.FS) ([]cabCand, error) {
 	var out []cabCand
@@ -200,11 +226,6 @@ func Scan(fsys fs.FS, opt Options) (*Result, error) {
 			names[i] = string(k)
 		}
 		res.Notes = append(res.Notes, "installer signatures: "+strings.Join(names, ", "))
-		for _, k := range kinds {
-			if k == KindInno && res.Manifest == nil {
-				res.Notes = append(res.Notes, "inno: Inno Setup payloads cannot be extracted yet, record the install")
-			}
-		}
 	}
 	return res, nil
 }
@@ -299,6 +320,24 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 		}
 		if ex != nil {
 			break
+		}
+	}
+
+	if ex == nil {
+		if kinds, derr := DetectInstaller(fsys); derr == nil && slices.Contains(kinds, KindInno) {
+			cands, _ := findInno(fsys)
+			for _, p := range cands {
+				e, err := extract.New("inno", p, fsys)
+				if err != nil {
+					res.Notes = append(res.Notes, fmt.Sprintf("%s: %v (Inno Setup payload not extracted, record the install)", p, err))
+					continue
+				}
+				if l, err := e.List(); err == nil && len(l) > 0 {
+					ex, entries, m.Source = e, l, manifest.Source{Extractor: "inno", Archive: p}
+					res.Family = FamilyInno
+					break
+				}
+			}
 		}
 	}
 

@@ -234,11 +234,11 @@ func TestReplayRegCollision(t *testing.T) {
 	}
 }
 
-func TestReplayUnsupportedExtractor(t *testing.T) {
+func TestReplayInnoMissingArchive(t *testing.T) {
 	d := []byte("x")
 	mf := strings.Replace(head, `"loose"`, `"inno"`, 1)
 	mf = strings.Replace(mf, `archive = "."`, `archive = "data1.cab"`, 1) + fileTOML("a", "a", d, "")
-	if _, _, err := run(t, mf, map[string]string{"a": "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "not implemented") {
+	if _, _, err := run(t, mf, map[string]string{"a": "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "inno") {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -38,7 +38,7 @@ func New(kind, archive string, fsys fs.FS) (Extractor, error) {
 	case "installshield":
 		return NewInstallShield(fsys, archive)
 	case "inno":
-		return nil, fmt.Errorf("%w: %q", ErrUnsupported, kind)
+		return NewInno(fsys, archive)
 	}
 	return nil, fmt.Errorf("unknown extractor %q", kind)
 }
