@@ -13,6 +13,8 @@ import (
 
 	cinstall "github.com/DemiCloud/cork-install"
 	"github.com/DemiCloud/cork-install/manifest"
+	"github.com/DemiCloud/cork-install/merge"
+	"github.com/DemiCloud/cork-install/record"
 	"github.com/DemiCloud/cork-install/scan"
 )
 
@@ -20,6 +22,7 @@ const usage = `cork-install: install a game disc without Windows
 
 usage: cork-install scan [-label L] [-loose] [-o FILE] DIR
        cork-install install [-label L] [-loose] [-m FILE] DIR OUT
+       cork-install merge [-o FILE] SCAN REPORT
 
   -label L  volume label
   -loose    treat a disc without an InstallShield script as loose files
@@ -29,7 +32,65 @@ usage: cork-install scan [-label L] [-loose] [-o FILE] DIR
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
+func runMerge(args []string, stdout, stderr io.Writer) int {
+	fl := flag.NewFlagSet("merge", flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
+	out := fl.String("o", "", "")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 2 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "cork-install:", err)
+		return 1
+	}
+	sf, err := os.Open(fl.Arg(0))
+	if err != nil {
+		return fail(err)
+	}
+	sm, err := manifest.Parse(sf)
+	sf.Close()
+	if err != nil {
+		return fail(err)
+	}
+	rf, err := os.Open(fl.Arg(1))
+	if err != nil {
+		return fail(err)
+	}
+	rep, err := record.Parse(rf)
+	rf.Close()
+	if err != nil {
+		return fail(err)
+	}
+	res, err := merge.Merge(sm, rep)
+	if err != nil {
+		return fail(err)
+	}
+	for _, p := range res.Unmatched {
+		fmt.Fprintln(stderr, "unmatched:", p)
+	}
+	for n := range res.Manifest.Placeholder {
+		fmt.Fprintln(stderr, "placeholder:", n, "(fill in description and default)")
+	}
+	w := stdout
+	if *out != "" {
+		f, err := os.Create(*out)
+		if err != nil {
+			return fail(err)
+		}
+		defer f.Close()
+		w = f
+	}
+	if err := scan.Write(w, res.Manifest); err != nil {
+		return fail(err)
+	}
+	return 0
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "merge" {
+		return runMerge(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || (args[0] != "scan" && args[0] != "install") {
 		fmt.Fprint(stderr, usage)
 		return 2
