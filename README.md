@@ -7,7 +7,8 @@ tree, `INSTALL.REG` and INI files for the cork runtime. No Windows needed.
 
 Status: replayer, regedit, INI, output hash, and extractors for loose files,
 Microsoft CAB (stored/MSZIP/LZX, globbed multi-cabinet sets) and
-InstallShield `ISc(` cabinets. Inno is not implemented. The contract is cork `docs/install.md`.
+InstallShield `ISc(` cabinets, and Inno Setup 5.1.5 and later (5.x, 6.x; older
+Inno is reported as unsupported). The contract is cork `docs/install.md`.
 
 - `cork-install scan [-label L] [-loose] [-o FILE] DIR` drafts a manifest
   (files only, no registry/INI) from an extracted disc: InstallShield and
