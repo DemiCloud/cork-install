@@ -11,7 +11,7 @@ const sierraScanINF = "[Setup]\r\nRegProductKey=Example Quest\r\nRegKey0=Install
 	"RegKey1=SourceDir\r\nRegValue1=*SOURCEDIR\r\n[Script]\r\n" +
 	"ADDTOINI *WINDOWSDIR\\SIERRA.INI, Example, InstallPath, *DESTDIR\r\n" +
 	"FLAG27 ADDTOINI *DESTDIR\\res.win,Windows,etc,CD:\\res\r\n" +
-	"ADDTOINI *DESTDIR\\res.win,Windows,CD:,*SOURCEDIR\r\n" +
+	"ADDTOINI *DESTDIR\\res.win,Windows,CD:,*CDROMDRIVES\r\n" +
 	"[Files]\r\nGAME.EXE,NOARCHIVE,1,4,1\r\n*DESTDIR\\RES.WIN,NOARCHIVE,1,2,1\r\n"
 
 // An older Sierra disc has no [Setup] and no INI section of its own; the
