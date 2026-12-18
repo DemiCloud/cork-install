@@ -42,6 +42,45 @@ func findSierraINF(fsys fs.FS) string {
 	return best
 }
 
+// autorunDirName returns DirName from the [Sierra] section of the AUTORUN.INF
+// in dir: the install directory name older Sierra discs give when SIERRA.INF
+// has no [Setup] section and writes no INI section of its own. "" if absent.
+func autorunDirName(fsys fs.FS, dir string) string {
+	ents, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return ""
+	}
+	for _, e := range ents {
+		if e.IsDir() || manifest.Fold(e.Name()) != "autorun.inf" {
+			continue
+		}
+		f, err := fsys.Open(path.Join(dir, e.Name()))
+		if err != nil {
+			return ""
+		}
+		data, err := io.ReadAll(io.LimitReader(f, 1<<20))
+		f.Close()
+		if err != nil {
+			return ""
+		}
+		in := false
+		for _, ln := range strings.Split(string(data), "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "[") {
+				in = strings.EqualFold(strings.Trim(ln, "[]"), "sierra")
+				continue
+			}
+			if k, v, ok := strings.Cut(ln, "="); in && ok && strings.EqualFold(strings.TrimSpace(k), "dirname") {
+				v = strings.TrimSpace(v)
+				if v != "" && !strings.ContainsAny(v, `/\:`) && v != "." && v != ".." {
+					return v
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // planSierra reads the [Setup] and [Script] sections of SIERRA.INF. The
 // install directory is SIERRA\<name> (the setup program's default), where
 // name is the section its SIERRA.INI lines write, or the registry product
@@ -97,6 +136,9 @@ func planSierra(fsys fs.FS, inf string) (*sierraPlan, error) {
 			name = l.section
 			break
 		}
+	}
+	if name == "" {
+		name = autorunDirName(fsys, path.Dir(inf))
 	}
 	if name == "" {
 		return nil, fmt.Errorf("sierra: %s names no product", inf)
