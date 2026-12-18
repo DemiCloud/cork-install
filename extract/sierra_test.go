@@ -197,19 +197,25 @@ func TestSierraToggledAndPatterns(t *testing.T) {
 		"win.exe,NOARCHIVE,1,3,0\r\n" +
 		"win95.exe,NOARCHIVE,1,3,0\r\n" +
 		"other.exe,NOARCHIVE,1,3,0\r\n" +
+		"prog.exe,NOARCHIVE,1,3,0\r\n" +
+		"off.exe,NOARCHIVE,1,3,0\r\n" +
 		"*.pat,NOARCHIVE,1,9,1\r\n" +
 		"*DESTDIR\\*.msg,NOARCHIVE,1,9,1\r\n" +
 		"*SYSTEMDIR\\*.dll,NOARCHIVE,1,9,1\r\n" +
 		"none.*,NOARCHIVE,1,9,1\r\n" +
 		"[Script]\r\n" +
 		"TOGGLEON(WIN.EXE)\r\n" +
-		"ONWIN95ONLY\r\nTOGGLEON(win95.exe)\r\n"
+		"ONWIN95ONLY\r\nTOGGLEON(win95.exe)\r\n" +
+		"ADDPROGMANITEM *DESTDIR\\PROG.EXE -s1, Title, *DESTDIR\\prog.ico\r\n" +
+		";TOGGLEON(off.exe)\r\n"
 	fsys := fstest.MapFS{
 		"Disc/SIERRA.INF": {Data: []byte(inf)},
 		"Disc/one.dat":    {Data: []byte("1")},
 		"Disc/WIN.EXE":    {Data: []byte("w")},
 		"Disc/win95.exe":  {Data: []byte("w95")},
 		"Disc/other.exe":  {Data: []byte("o")},
+		"Disc/prog.exe":   {Data: []byte("p")},
+		"Disc/off.exe":    {Data: []byte("x")},
 		"Disc/A.PAT":      {Data: []byte("a")},
 		"Disc/b.pat":      {Data: []byte("b")},
 		"Disc/c.msg":      {Data: []byte("c")},
@@ -227,7 +233,7 @@ func TestSierraToggledAndPatterns(t *testing.T) {
 	for _, x := range l {
 		names = append(names, x.Name)
 	}
-	if got := strings.Join(names, ","); got != "A.PAT,SIERRA.INF,b.pat,c.msg,one.dat,win.exe,win95.exe" {
+	if got := strings.Join(names, ","); got != "A.PAT,SIERRA.INF,b.pat,c.msg,one.dat,prog.exe,win.exe,win95.exe" {
 		t.Fatalf("list = %v", names)
 	}
 }
