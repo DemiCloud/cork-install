@@ -481,15 +481,11 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 	return res, nil
 }
 
-// redistFiles are runtime libraries Cork provides itself (cork
-// docs/install.md, [[skip]]). Folded names.
+// redistFiles are libraries Cork builds in, and DirectX setup stubs (cork
+// docs/install.md, [[skip]]). Anything else a game ships stays. Folded names.
 var redistFiles = map[string]bool{
-	"msvcrt.dll": true, "msvcrt20.dll": true, "msvcrt40.dll": true,
-	"msvcirt.dll": true, "msvcp50.dll": true, "msvcp60.dll": true, "msvcrt50.dll": true,
-	"mfc40.dll": true, "mfc42.dll": true, "mfc42u.dll": true, "mfcans32.dll": true,
-	"comctl32.dll": true, "ctl3d32.dll": true, "ctl3dv2.dll": true,
 	"dsetup.dll": true, "dsetup32.dll": true, "dxsetup.exe": true, "dxsetup.dll": true,
-	"ddraw.dll": true, "dsound.dll": true, "dinput.dll": true, "d3drm.dll": true, "d3dim.dll": true,
+	"ddraw.dll": true, "dsound.dll": true, "dinput.dll": true,
 }
 
 // installerFile reports installer-internal names, folded.
