@@ -62,7 +62,7 @@ func TestRegValue(t *testing.T) {
 
 func TestExpand(t *testing.T) {
 	tb := &msiTables{files: map[string]string{"k": "a/b.exe"}, props: map[string]string{"P": "v"}}
-	if s, ok := tb.expand(`[INSTALLDIR]x[P][#k]`); !ok || s != `C:\game\xvC:\game\a\b.exe` {
+	if s, ok := tb.expand(`[INSTALLDIR]x[P][#k]`); !ok || s != `D:\game\xvD:\game\a\b.exe` {
 		t.Errorf("expand = %q %v", s, ok)
 	}
 	if _, ok := tb.expand("[Nope]"); ok {

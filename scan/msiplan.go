@@ -14,7 +14,7 @@ import (
 )
 
 // guestRoot is where [INSTALLDIR] points in the emulated guest.
-const guestRoot = `C:\game\`
+const guestRoot = `D:\game\`
 
 // msiPlan is what an .msi database says about an install: where each file
 // goes and which registry, INI and shortcut operations run.
@@ -105,7 +105,7 @@ func (t *msiTables) expand(s string) (string, bool) {
 		case ref == "INSTALLDIR":
 			sb.WriteString(guestRoot)
 		case ref == "SOURCEDIR":
-			sb.WriteString(`D:\`)
+			sb.WriteString(`E:\`)
 		case strings.HasPrefix(ref, "#"):
 			p, ok := t.files[ref[1:]]
 			if !ok {
