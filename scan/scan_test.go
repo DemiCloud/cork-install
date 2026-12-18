@@ -91,13 +91,20 @@ func TestScanUnknownNeedsForce(t *testing.T) {
 }
 
 func TestScanSkipsRedistributables(t *testing.T) {
-	fsys := fstest.MapFS{"setup.ins": file("i"), "g.exe": file("g"), "bin/MSVCRT.DLL": file("rt")}
+	fsys := fstest.MapFS{"setup.ins": file("i"), "g.exe": file("g"), "bin/DDRAW.DLL": file("rt"), "bin/MSVCRT.DLL": file("rt2")}
 	res, err := Scan(fsys, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Manifest.Skip) != 1 || res.Manifest.Skip[0].Name != "MSVCRT.DLL" || res.Manifest.Skip[0].SHA256 == "" {
+	if len(res.Manifest.Skip) != 1 || res.Manifest.Skip[0].Name != "DDRAW.DLL" || res.Manifest.Skip[0].SHA256 == "" {
 		t.Fatalf("skip %+v", res.Manifest.Skip)
+	}
+	kept := false
+	for _, f := range res.Manifest.File {
+		kept = kept || strings.HasSuffix(f.To, "MSVCRT.DLL")
+	}
+	if !kept {
+		t.Fatal("MSVCRT.DLL is not built in and must stay")
 	}
 	var b bytes.Buffer
 	if err := Write(&b, res.Manifest); err != nil {
