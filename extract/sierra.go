@@ -92,7 +92,7 @@ func (s *Sierra) parseINF(text string) error {
 	if i < 0 {
 		return errors.New("sierra: no [Files] section")
 	}
-	toggled := toggledFiles(text)
+	named := namedFiles(text)
 	for _, line := range strings.Split(text[i+len("[Files]"):], "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || line[0] == ';' {
@@ -121,7 +121,7 @@ func (s *Sierra) parseINF(text string) error {
 		}
 		name := strings.ReplaceAll(f[0], `\`, "/")
 		name = strings.TrimPrefix(name, "*DESTDIR/")
-		if group != "1" && !(group == "0" && toggled[fold(name)]) {
+		if group != "1" && !(group == "0" && named[fold(name)]) {
 			continue
 		}
 		if isSierraVar(name) || strings.HasPrefix(name, "/") || strings.Contains(name, "..") {
@@ -164,26 +164,43 @@ func isSierraVar(name string) bool {
 	return i > 1 && i < len(name) && name[i] == '/'
 }
 
-// toggledFiles returns the folded names the script switches on with
-// TOGGLEON(name), whichever branch names them.
-func toggledFiles(text string) map[string]bool {
+// namedFiles returns the folded names an uncommented script line names:
+// TOGGLEON(name), or a path after *DESTDIR\ (up to a space or comma).
+func namedFiles(text string) map[string]bool {
 	out := map[string]bool{}
-	up := strings.ToUpper(text)
-	for from := 0; ; {
-		i := strings.Index(up[from:], "TOGGLEON(")
-		if i < 0 {
-			return out
+	add := func(n string) {
+		n = strings.ReplaceAll(strings.TrimSpace(n), `\`, "/")
+		if n != "" {
+			out[fold(n)] = true
 		}
-		start := from + i + len("TOGGLEON(")
-		end := strings.IndexAny(text[start:], ")\r\n")
-		if end < 0 {
-			return out
-		}
-		if text[start+end] == ')' {
-			out[fold(strings.ReplaceAll(strings.TrimSpace(text[start:start+end]), `\`, "/"))] = true
-		}
-		from = start + end
 	}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, ";") {
+			continue
+		}
+		up := strings.ToUpper(line)
+		if i := strings.Index(up, "TOGGLEON("); i >= 0 {
+			rest := line[i+len("TOGGLEON("):]
+			if j := strings.IndexByte(rest, ')'); j >= 0 {
+				add(rest[:j])
+			}
+		}
+		for from := 0; ; {
+			i := strings.Index(up[from:], `*DESTDIR\`)
+			if i < 0 {
+				break
+			}
+			start := from + i + len(`*DESTDIR\`)
+			end := strings.IndexAny(line[start:], " \t,;")
+			if end < 0 {
+				end = len(line) - start
+			}
+			add(line[start : start+end])
+			from = start + end
+		}
+	}
+	return out
 }
 
 // expand lists the disc files a pattern row stands for: the files of the
