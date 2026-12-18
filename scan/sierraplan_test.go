@@ -14,6 +14,33 @@ const sierraScanINF = "[Setup]\r\nRegProductKey=Example Quest\r\nRegKey0=Install
 	"ADDTOINI *DESTDIR\\res.win,Windows,CD:,*SOURCEDIR\r\n" +
 	"[Files]\r\nGAME.EXE,NOARCHIVE,1,4,1\r\n*DESTDIR\\RES.WIN,NOARCHIVE,1,2,1\r\n"
 
+// An older Sierra disc has no [Setup] and no INI section of its own; the
+// install directory comes from AUTORUN.INF.
+func TestScanSierraAutorunDirName(t *testing.T) {
+	inf := "[Script]\r\nADDTOINI *DESTDIR\\res.win,Windows,CD:,*SOURCEDIR\r\n[Files]\r\nGAME.EXE,NOARCHIVE,1,4,1\r\n"
+	fsys := fstest.MapFS{
+		"SETUP.EXE":   file("s"),
+		"SETUP.SOL":   file("x"),
+		"SIERRA.INF":  file(inf),
+		"GAME.EXE":    file("game"),
+		"AUTORUN.INF": file("[autorun]\r\nOpen=a.exe\r\n[Sierra]\r\nTitle=Example\r\nDirName=Examplewin\r\n"),
+	}
+	res, err := Scan(fsys, Options{Label: "EXAMPLE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Family != FamilySierra {
+		t.Fatalf("family %s, notes %v", res.Family, res.Notes)
+	}
+	var found bool
+	for _, f := range res.Manifest.File {
+		found = found || f.To == "game/SIERRA/Examplewin/GAME.EXE"
+	}
+	if !found {
+		t.Fatalf("files %+v", res.Manifest.File)
+	}
+}
+
 func TestScanSierra(t *testing.T) {
 	fsys := fstest.MapFS{
 		"SETUP.EXE":    file("s"),
