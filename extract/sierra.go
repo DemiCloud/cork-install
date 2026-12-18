@@ -46,6 +46,7 @@ type sierraMember struct {
 type Sierra struct {
 	fsys   fs.FS
 	loose  *Loose // disc directory holding SIERRA.INF
+	dir    string // that directory in fsys
 	files  []sierraFile
 	byName map[string]int
 	tables map[string]map[string]sierraMember // folded archive -> folded member -> place
@@ -67,7 +68,7 @@ func NewSierra(fsys fs.FS, archive string) (*Sierra, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sierra: %w", err)
 	}
-	s := &Sierra{fsys: fsys, loose: l, byName: map[string]int{}, tables: map[string]map[string]sierraMember{}}
+	s := &Sierra{fsys: fsys, loose: l, dir: dir, byName: map[string]int{}, tables: map[string]map[string]sierraMember{}}
 	if err := s.parseINF(string(text)); err != nil {
 		return nil, err
 	}
@@ -91,6 +92,7 @@ func (s *Sierra) parseINF(text string) error {
 	if i < 0 {
 		return errors.New("sierra: no [Files] section")
 	}
+	toggled := toggledFiles(text)
 	for _, line := range strings.Split(text[i+len("[Files]"):], "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || line[0] == ';' {
@@ -117,25 +119,104 @@ func (s *Sierra) parseINF(text string) error {
 		default:
 			continue
 		}
-		if group != "1" {
-			continue
-		}
 		name := strings.ReplaceAll(f[0], `\`, "/")
 		name = strings.TrimPrefix(name, "*DESTDIR/")
-		if strings.HasPrefix(name, "*") || strings.HasPrefix(name, "/") || strings.Contains(name, "..") {
+		if group != "1" && !(group == "0" && toggled[fold(name)]) {
 			continue
 		}
-		k := fold(name)
-		if _, dup := s.byName[k]; dup {
+		if isSierraVar(name) || strings.HasPrefix(name, "/") || strings.Contains(name, "..") {
 			continue
 		}
-		s.byName[k] = len(s.files)
-		s.files = append(s.files, sierraFile{name: name, archive: arch, size: size})
+		if arch == "" && strings.ContainsAny(path.Base(name), "*?") {
+			for _, n := range s.expand(name) {
+				s.add(sierraFile{name: n.name, size: n.size})
+			}
+			continue
+		}
+		s.add(sierraFile{name: name, archive: arch, size: size})
 	}
 	if len(s.files) == 0 {
 		return errors.New("sierra: no files in group 1")
 	}
 	return nil
+}
+
+// add lists f unless a file of that name is already listed.
+func (s *Sierra) add(f sierraFile) {
+	k := fold(f.name)
+	if _, dup := s.byName[k]; dup {
+		return
+	}
+	s.byName[k] = len(s.files)
+	s.files = append(s.files, f)
+}
+
+// isSierraVar reports whether name starts with an installer variable such
+// as *DESTDIR\ or *SYSTEMDIR\ ('*', letters, then a separator).
+func isSierraVar(name string) bool {
+	if !strings.HasPrefix(name, "*") {
+		return false
+	}
+	i := 1
+	for i < len(name) && (name[i] >= 'A' && name[i] <= 'Z' || name[i] >= 'a' && name[i] <= 'z') {
+		i++
+	}
+	return i > 1 && i < len(name) && name[i] == '/'
+}
+
+// toggledFiles returns the folded names the script switches on with
+// TOGGLEON(name), whichever branch names them.
+func toggledFiles(text string) map[string]bool {
+	out := map[string]bool{}
+	up := strings.ToUpper(text)
+	for from := 0; ; {
+		i := strings.Index(up[from:], "TOGGLEON(")
+		if i < 0 {
+			return out
+		}
+		start := from + i + len("TOGGLEON(")
+		end := strings.IndexAny(text[start:], ")\r\n")
+		if end < 0 {
+			return out
+		}
+		if text[start+end] == ')' {
+			out[fold(strings.ReplaceAll(strings.TrimSpace(text[start:start+end]), `\`, "/"))] = true
+		}
+		from = start + end
+	}
+}
+
+// expand lists the disc files a pattern row stands for: the files of the
+// row's directory (the disc root without one) matching its last component,
+// ASCII case-insensitively, each under its own name.
+func (s *Sierra) expand(pattern string) []sierraFile {
+	dir, pat := path.Split(pattern)
+	ents, err := fs.ReadDir(s.fsys, path.Join(s.dir, dir))
+	if err != nil {
+		if dir == "" {
+			return nil
+		}
+		ents, err = fs.ReadDir(s.fsys, s.dir)
+		if err != nil {
+			return nil
+		}
+	}
+	fp := fold(pat)
+	var out []sierraFile
+	for _, e := range ents {
+		if e.IsDir() {
+			continue
+		}
+		if ok, _ := path.Match(fp, fold(e.Name())); !ok {
+			continue
+		}
+		var size int64
+		if fi, err := e.Info(); err == nil {
+			size = fi.Size()
+		}
+		out = append(out, sierraFile{name: dir + e.Name(), size: size})
+	}
+	return out
 }
 
 // List returns the group 1 files, sorted by name.
