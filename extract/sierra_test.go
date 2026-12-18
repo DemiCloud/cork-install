@@ -145,7 +145,7 @@ func TestSierra(t *testing.T) {
 	for _, x := range l {
 		names = append(names, x.Name)
 	}
-	if strings.Join(names, ",") != "RDATA/ONE.DAT,README.TXT,SAVE/G.000,TWO.BIN" {
+	if strings.Join(names, ",") != "RDATA/ONE.DAT,README.TXT,SAVE/G.000,SIERRA.INF,TWO.BIN" {
 		t.Fatalf("list = %v", names)
 	}
 	for name, want := range map[string]string{"readme.txt": "hello", "rdata/one.dat": "one", "save/g.000": "g", "TWO.BIN": "twotwo"} {

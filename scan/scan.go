@@ -362,14 +362,6 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 		for _, e := range entries {
 			addFile(seen, m, res, ex, e.Name, splan.dir+"/"+e.Name)
 		}
-		// The setup program also copies these from the disc root.
-		if le, err := extract.NewLoose(fsys, path.Dir(m.Source.Archive)); err == nil {
-			for _, n := range []string{"SIERRA.INF", "LANGUAGE.INF"} {
-				if _, err := le.Open(n); err == nil {
-					addFile(seen, m, res, le, n, splan.dir+"/"+n)
-				}
-			}
-		}
 		m.Reg, m.INI = splan.reg, splan.ini
 		res.Notes = append(res.Notes, splan.notes...)
 		if splan.title != "" {

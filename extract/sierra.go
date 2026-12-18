@@ -71,6 +71,18 @@ func NewSierra(fsys fs.FS, archive string) (*Sierra, error) {
 	if err := s.parseINF(string(text)); err != nil {
 		return nil, err
 	}
+	// The setup program copies these two from the disc root as well.
+	for _, n := range []string{path.Base(archive), "LANGUAGE.INF"} {
+		k := fold(n)
+		if _, dup := s.byName[k]; dup {
+			continue
+		}
+		if rc, err := l.Open(n); err == nil {
+			rc.Close()
+			s.byName[k] = len(s.files)
+			s.files = append(s.files, sierraFile{name: n})
+		}
+	}
 	return s, nil
 }
 
