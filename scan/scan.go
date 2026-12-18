@@ -28,6 +28,7 @@ const (
 	FamilyInstallShield = "installshield" // ISc( cabinet set holding files
 	FamilyInno          = "inno"          // Inno Setup installer
 	FamilyCab           = "cab"           // MS CAB, single or a glob set
+	FamilySierra        = "sierra"        // Sierra setup (SETUP.SOL, SIERRA.INF)
 	FamilyLoose         = "loose"         // payload sits on the disc
 	FamilyUnknown       = "unknown"       // own or DOS installer: record it
 )
@@ -341,8 +342,40 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 		}
 	}
 
+	var splan *sierraPlan
+	if ex == nil {
+		if inf := findSierraINF(fsys); inf != "" {
+			if sp, err := planSierra(fsys, inf); err != nil {
+				res.Notes = append(res.Notes, fmt.Sprintf("%s: %v", inf, err))
+			} else if e, err := extract.New("sierra", inf, fsys); err != nil {
+				res.Notes = append(res.Notes, fmt.Sprintf("%s: %v", inf, err))
+			} else if l, err := e.List(); err == nil && len(l) > 0 {
+				ex, entries, splan = e, l, sp
+				m.Source = manifest.Source{Extractor: "sierra", Archive: inf}
+				res.Family = FamilySierra
+			}
+		}
+	}
+
 	var plan *msiPlan
-	if ex != nil {
+	if splan != nil {
+		for _, e := range entries {
+			addFile(seen, m, res, ex, e.Name, splan.dir+"/"+e.Name)
+		}
+		// The setup program also copies these from the disc root.
+		if le, err := extract.NewLoose(fsys, path.Dir(m.Source.Archive)); err == nil {
+			for _, n := range []string{"SIERRA.INF", "LANGUAGE.INF"} {
+				if _, err := le.Open(n); err == nil {
+					addFile(seen, m, res, le, n, splan.dir+"/"+n)
+				}
+			}
+		}
+		m.Reg, m.INI = splan.reg, splan.ini
+		res.Notes = append(res.Notes, splan.notes...)
+		if splan.title != "" {
+			m.Meta["title"] = splan.title
+		}
+	} else if ex != nil {
 		if res.Family == FamilyCab {
 			plan = findMSIPlan(fsys, res)
 		}
@@ -423,7 +456,7 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 			res.Notes = append(res.Notes, "left out (installer files): "+strings.Join(markers, ", "))
 		}
 	}
-	if plan == nil {
+	if plan == nil && splan == nil {
 		res.Notes = append(res.Notes, "no registry, INI or shortcut operations recorded")
 		res.Notes = append(res.Notes, scriptNotes(fsys)...)
 	}
