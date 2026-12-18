@@ -50,6 +50,7 @@ type Result struct {
 	Family   string
 	Manifest *manifest.Manifest // nil for FamilyUnknown
 	Notes    []string
+	Disc     bool // the game checks for its disc: keep the images beside the files
 }
 
 // Identity returns the media identity of fsys (cork docs/install.md,
@@ -468,6 +469,11 @@ func scanDisc(fsys fs.FS, opt Options) (*Result, error) {
 		res.Notes = append(res.Notes, fmt.Sprintf("%d redistributable file(s) listed under [[skip]] (matched by name and hash)", len(m.Skip)))
 	}
 	m.Meta["scan_family"] = res.Family
+	if res.Family == FamilySierra {
+		// Sierra games read their data from the CD (CD= in their INI).
+		m.Meta["disc"] = true
+		res.Disc = true
+	}
 	if err := m.Validate(); err != nil {
 		return nil, fmt.Errorf("scan: draft is invalid: %w", err)
 	}
