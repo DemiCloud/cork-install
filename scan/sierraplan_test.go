@@ -48,10 +48,10 @@ func TestScanSierra(t *testing.T) {
 		}
 	}
 	if len(m.Reg) != 2 || m.Reg[0].Key != `HKEY_LOCAL_MACHINE\Software\SierraOnLine\Example Quest` ||
-		m.Reg[0].Value != `C:\game\SIERRA\Example` || m.Reg[1].Value != "D:" {
+		m.Reg[0].Value != `D:\game\SIERRA\Example` || m.Reg[1].Value != "E:" {
 		t.Fatalf("reg %+v", m.Reg)
 	}
-	if len(m.INI) != 1 || m.INI[0].File != "game/SIERRA/Example/res.win" || m.INI[0].Key != "CD:" || m.INI[0].Value != "D:" {
+	if len(m.INI) != 1 || m.INI[0].File != "game/SIERRA/Example/res.win" || m.INI[0].Key != "CD:" || m.INI[0].Value != "E:" {
 		t.Fatalf("ini %+v", m.INI)
 	}
 }

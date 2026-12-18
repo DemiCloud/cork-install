@@ -103,8 +103,8 @@ func planSierra(fsys fs.FS, inf string) (*sierraPlan, error) {
 	}
 	p.dir = "SIERRA/" + name
 	vars := func(s string) string {
-		s = strings.ReplaceAll(s, "*DESTDIR", `C:\game\`+strings.ReplaceAll(p.dir, "/", `\`))
-		return escapeDollar(strings.ReplaceAll(s, "*SOURCEDIR", `D:`))
+		s = strings.ReplaceAll(s, "*DESTDIR", `D:\game\`+strings.ReplaceAll(p.dir, "/", `\`))
+		return escapeDollar(strings.ReplaceAll(s, "*SOURCEDIR", `E:`))
 	}
 	if key := setup["regproductkey"]; key != "" {
 		for i := 0; ; i++ {
