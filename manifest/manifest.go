@@ -259,7 +259,7 @@ func (m *Manifest) Validate() error {
 	}
 
 	switch m.Source.Extractor {
-	case "cab", "installshield", "inno", "loose":
+	case "cab", "installshield", "inno", "sierra", "loose":
 	default:
 		errs = append(errs, fmt.Errorf("invalid source extractor %q", m.Source.Extractor))
 	}
