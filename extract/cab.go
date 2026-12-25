@@ -244,10 +244,19 @@ type cabSeg struct {
 // cabinets is decoded once, from its first cabinet, as one stream.
 func (c *Cab) folder(i int) ([]byte, error) {
 	head := c
-	for i == 0 && head.hasPrev {
+	// A hostile set can chain prev/next names into a cycle; no chain is
+	// longer than the set.
+	limit := 1
+	if c.link != nil {
+		limit = len(c.link.cabs)
+	}
+	for hops := 0; i == 0 && head.hasPrev; hops++ {
 		p := head.prevCab()
 		if p == nil || len(p.folders) == 0 {
 			return nil, fmt.Errorf("cab: %w: folder continues from missing cabinet %q", ErrUnsupported, head.prev)
+		}
+		if hops >= limit {
+			return nil, fmt.Errorf("cab: %w: cabinet chain loops at %q", ErrUnsupported, head.prev)
 		}
 		head, i = p, len(p.folders)-1
 	}
@@ -259,6 +268,9 @@ func (c *Cab) folder(i int) ([]byte, error) {
 		n := cur.nextCab()
 		if n == nil || len(n.folders) == 0 {
 			return nil, fmt.Errorf("cab: %w: folder continues in missing cabinet %q", ErrUnsupported, cur.next)
+		}
+		if len(segs) > limit {
+			return nil, fmt.Errorf("cab: %w: cabinet chain loops at %q", ErrUnsupported, cur.next)
 		}
 		segs = append(segs, cabSeg{n, n.folders[0]})
 		cur, ci = n, 0
